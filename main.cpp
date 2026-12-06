@@ -29,7 +29,11 @@ int main()
     if (!glfwInit())
         return 1;
 
+#ifdef GLFW_WAYLAND_APP_ID
+    // Sets the Wayland app-id (taskbar grouping). Hint added in GLFW 3.4;
+    // guarded so the build also works against older GLFW (e.g. CI runners).
     glfwWindowHintString(GLFW_WAYLAND_APP_ID, "parallel-image-processing");
+#endif
     GLFWwindow* window = glfwCreateWindow(1280, 720, "Parallel Image Processing", nullptr, nullptr);
 
     if (!window)
