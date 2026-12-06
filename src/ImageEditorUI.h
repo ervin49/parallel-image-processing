@@ -24,7 +24,9 @@ private:
     Benchmark& benchmark;
     GLuint& texture;
     GLuint sidebarTexture = 0;
+    bool aboutRequested = false;
 
     void loadSidebarIcon();
     void openImage() const;
+    void drawAboutPopup();
 };

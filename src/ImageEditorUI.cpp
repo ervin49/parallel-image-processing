@@ -68,6 +68,60 @@ void ImageEditorUI::openImage() const
     TextureUploader::uploadTexture(image.getImage(), texture);
 }
 
+void ImageEditorUI::drawAboutPopup()
+{
+    constexpr const char* popupId = "About##popup";
+    if (aboutRequested)
+    {
+        ImGui::OpenPopup(popupId);
+        aboutRequested = false;
+    }
+
+    // Match the rest of the app: dark panel background and grey separators.
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.145f, 0.145f, 0.149f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.30f, 0.30f, 0.30f, 1.0f));
+
+    const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
+    if (ImGui::BeginPopupModal(popupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar))
+    {
+        ImGui::Text("Parallel Image Processing");
+        ImGui::TextDisabled("Bachelor's Thesis");
+        ImGui::Separator();
+
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
+        ImGui::TextWrapped(
+            "A desktop image editor that applies filters and adjustments, and benchmarks "
+            "them across single-threaded CPU, multi-threaded CPU, and GPU (OpenCL) paths.");
+        ImGui::PopTextWrapPos();
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextDisabled("Built with");
+        ImGui::BulletText("OpenCV");
+        ImGui::BulletText("Dear ImGui");
+        ImGui::BulletText("GLFW / OpenGL");
+        ImGui::BulletText("Native File Dialog Extended");
+        ImGui::Spacing();
+
+        // Same button identity as the "Open Image" button.
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 14.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 6.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.35f, 0.35f, 0.35f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.45f, 0.45f, 0.45f, 1.0f));
+        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::PopStyleColor(3);
+        ImGui::PopStyleVar(2);
+
+        ImGui::EndPopup();
+    }
+
+    ImGui::PopStyleColor(2); // PopupBg, Separator
+}
+
 void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* window)
 {
     auto measureAndSetImage = [&](const cv::Mat& source, auto operation)
@@ -132,23 +186,10 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Edit"))
-        {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Image"))
-        {
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View"))
-        {
-            ImGui::EndMenu();
-        }
         if (ImGui::BeginMenu("Help"))
         {
             if (ImGui::MenuItem("About"))
-            {
-            }
+                aboutRequested = true;
             ImGui::EndMenu();
         }
         ImGui::PopStyleColor(2);
@@ -168,6 +209,8 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
         }
         ImGui::EndMainMenuBar();
     }
+
+    drawAboutPopup();
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, state.mainMenuBarHeight));
     ImGui::SetNextWindowSize(ImVec2(displaySize.x, displaySize.y - state.mainMenuBarHeight));
