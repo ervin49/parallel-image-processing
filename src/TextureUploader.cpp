@@ -1,6 +1,6 @@
-#include "ImageDisplayer.h"
+#include "TextureUploader.h"
 
-void ImageDisplayer::uploadTexture(const cv::Mat& image, GLuint& texture)
+void TextureUploader::uploadTexture(const cv::Mat& image, GLuint& texture)
 {
     const cv::Mat source = image.isContinuous() ? image : image.clone();
 

@@ -10,7 +10,7 @@
 #include "Benchmark.h"
 #include "EditableImage.h"
 #include "EditorUiState.h"
-#include "ImageDisplayer.h"
+#include "TextureUploader.h"
 #include "ImageProcessor.h"
 #include "nfd.h"
 
@@ -36,7 +36,7 @@ void ImageEditorUI::loadSidebarIcon()
     cv::Mat icon = cv::imread(iconPath, cv::IMREAD_UNCHANGED);
     cv::cvtColor(icon, icon, cv::COLOR_BGR2RGBA);
 
-    ImageDisplayer::uploadTexture(icon, sidebarTexture);
+    TextureUploader::uploadTexture(icon, sidebarTexture);
 }
 
 void ImageEditorUI::openImage() const
@@ -65,7 +65,7 @@ void ImageEditorUI::openImage() const
     state.saturation = 0;
     state.warmth = 0;
     state.invertColors = false;
-    ImageDisplayer::uploadTexture(image.getImage(), texture);
+    TextureUploader::uploadTexture(image.getImage(), texture);
 }
 
 void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* window)
@@ -239,7 +239,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                         image.restoreOriginal();
                         applyCurrentAdjustments();
                         benchmark.setLastResult(benchmark.getOriginalResult());
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
 
                     if (ImGui::MenuItem("Grayscale") && image.getImage().channels() >= 3)
@@ -250,7 +250,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                         });
                         image.setProcessingBaseImage(image.getImage());
                         applyCurrentAdjustments();
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
                     if (ImGui::MenuItem("Gaussian Blur"))
                     {
@@ -260,7 +260,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                         });
                         image.setProcessingBaseImage(image.getImage());
                         applyCurrentAdjustments();
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
                     if (ImGui::MenuItem("Median Blur"))
                     {
@@ -270,7 +270,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                         });
                         image.setProcessingBaseImage(image.getImage());
                         applyCurrentAdjustments();
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
 
                     if (ImGui::MenuItem("Sharpening"))
@@ -281,7 +281,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                         });
                         image.setProcessingBaseImage(image.getImage());
                         applyCurrentAdjustments();
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
                     ImGui::PopStyleColor(2);
                     ImGui::EndTabItem();
@@ -316,7 +316,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                                 processor.applyAdjustments(source, destination, brightness, contrast,
                                                                 saturation, warmth, invertColors);
                             });
-                        ImageDisplayer::uploadTexture(image.getImage(), texture);
+                        TextureUploader::uploadTexture(image.getImage(), texture);
                     }
                     ImGui::EndTabItem();
                 }

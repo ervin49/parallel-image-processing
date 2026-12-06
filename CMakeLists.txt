@@ -36,8 +36,8 @@ add_executable(parallel_image_processing
     src/EditorUiState.h
     src/ImageEditorUI.cpp
     src/ImageEditorUI.h
-    src/ImageDisplayer.cpp
-    src/ImageDisplayer.h
+    src/TextureUploader.cpp
+    src/TextureUploader.h
     src/ImageProcessor.cpp
     src/ImageProcessor.h
     src/Benchmark.h
