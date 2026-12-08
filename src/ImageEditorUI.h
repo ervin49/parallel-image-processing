@@ -29,4 +29,5 @@ private:
     void loadSidebarIcon();
     void openImage() const;
     void drawAboutPopup();
+    void drawBenchmarkPanel() const;
 };

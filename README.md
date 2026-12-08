@@ -14,7 +14,7 @@ The question behind the project is how these paths compare across different kind
 
 - **Filters:** Grayscale, Gaussian Blur, Median Blur, Sharpening, and a reset to the original image.
 - **Adjustments:** Brightness, Contrast, Saturation, Warmth and Invert Colors. Adjustments are always recomputed from the current base image, so moving a slider never stacks on top of its previous value.
-- **Benchmarking:** every filter, and every change to an adjustment, runs on all three paths, and then the timings are shown.
+- **Benchmarking:** every filter, and every change to an adjustment, runs on all three paths. A panel in the sidebar, under the controls, shows the operation name, the image size, the time of each path with a bar (the fastest is highlighted), and the GPU speedup. If OpenCL is not available, the GPU row shows "n/a".
 - **Files:** open and save PNG, JPEG, BMP and TIFF images through native file dialogs (Open, Save, Save As).
 
 ## Requirements
@@ -74,8 +74,8 @@ flowchart TB
 
     subgraph App["Application"]
         Main["main.cpp<br/>init, frame loop, cleanup"]
-        UI["ImageEditorUI<br/>menu bar, sidebar,<br/>image view, metrics"]
-        State["EditorUiState<br/>slider values, sidebar flag"]
+        UI["ImageEditorUI<br/>menu bar, sidebar,<br/>image view, timings panel"]
+        State["EditorUiState<br/>slider values, sidebar flag,<br/>last operation name"]
     end
 
     subgraph Core["Image core"]
@@ -238,12 +238,12 @@ flowchart TB
     P1 --> R["BenchmarkResult<br/>1T ms, MT ms, GPU ms"]
     P2 --> R
     P3 --> R
-    R --> M["metrics bar:<br/>times + GPU speedup vs 1T / MT"]
+    R --> M["timings panel in sidebar:<br/>times, bars, GPU speedup"]
 ```
 
 ### Restoring the original and saving
 
-- **Original:** `originalImage` is copied into both `processingBaseImage` and `currentImage`, the current adjustments are reapplied, and the timings from the image load are shown again.
+- **Original:** `originalImage` is copied into both `processingBaseImage` and `currentImage`, all adjustments are reset to 0, and the timings from the image load are shown again.
 - **Save / Save As:** `currentImage` is converted from RGB(A) back to BGR(A) and written with `cv::imwrite`; the format comes from the file extension. Save As also updates the stored path.
 
 ## Project structure

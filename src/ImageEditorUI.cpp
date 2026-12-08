@@ -65,6 +65,7 @@ void ImageEditorUI::openImage() const
     state.saturation = 0;
     state.warmth = 0;
     state.invertColors = false;
+    state.lastOperation = "Load (BGR to RGB)";
     TextureUploader::uploadTexture(image.getImage(), texture);
 }
 
@@ -122,13 +123,67 @@ void ImageEditorUI::drawAboutPopup()
     ImGui::PopStyleColor(2); // PopupBg, Separator
 }
 
+void ImageEditorUI::drawBenchmarkPanel() const
+{
+    const BenchmarkResult& result = benchmark.getLastResult();
+    const cv::Mat& current = image.getImage();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextUnformatted(state.lastOperation.c_str());
+    ImGui::TextDisabled("%d x %d, %d channel(s)", current.cols, current.rows, current.channels());
+    ImGui::Spacing();
+
+    // Bars are scaled to the slowest path; the fastest one is drawn brighter.
+    const double gpuMs = result.gpuPathMeasured ? result.gpuMs : 0.0;
+    const double slowest = std::max({result.singleThreadedCpuMs, result.multiThreadedCpuMs, gpuMs});
+    double fastest = std::min(result.singleThreadedCpuMs, result.multiThreadedCpuMs);
+    if (result.gpuPathMeasured)
+        fastest = std::min(fastest, gpuMs);
+
+    // Timings start after the widest label ("CPU MT"), plus a gap, so they never overlap it.
+    const float timeColumnX = ImGui::GetCursorPosX() + ImGui::CalcTextSize("CPU MT").x + 16.0f;
+
+    auto drawRow = [&](const char* label, const double ms, const bool measured)
+    {
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(timeColumnX);
+        if (!measured)
+        {
+            ImGui::TextDisabled("n/a");
+            return;
+        }
+        ImGui::Text("%.2f ms", ms);
+
+        const float shade = ms == fastest ? 0.75f : 0.40f;
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(shade, shade, shade, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.20f, 0.20f, 0.20f, 1.0f));
+        ImGui::ProgressBar(slowest > 0.0 ? static_cast<float>(ms / slowest) : 0.0f, ImVec2(-1.0f, 4.0f), "");
+        ImGui::PopStyleColor(2);
+    };
+
+    drawRow("CPU 1T", result.singleThreadedCpuMs, true);
+    drawRow("CPU MT", result.multiThreadedCpuMs, true);
+    drawRow("GPU", gpuMs, result.gpuPathMeasured);
+
+    if (result.gpuPathMeasured && gpuMs > 0.0)
+    {
+        ImGui::Spacing();
+        ImGui::TextUnformatted("GPU speedup");
+        ImGui::Text("%.1fx vs CPU 1T", result.singleThreadedCpuMs / gpuMs);
+        ImGui::Text("%.1fx vs CPU MT", result.multiThreadedCpuMs / gpuMs);
+    }
+}
+
 void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* window)
 {
-    auto measureAndSetImage = [&](const cv::Mat& source, auto operation)
+    auto measureAndSetImage = [&](const char* name, const cv::Mat& source, auto operation)
     {
         cv::Mat processedImage;
         benchmark.run(source, operation, processedImage);
         image.setImage(processedImage);
+        state.lastOperation = name;
     };
     auto applyCurrentAdjustments = [&]()
     {
@@ -280,14 +335,19 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                     if (ImGui::MenuItem("Original"))
                     {
                         image.restoreOriginal();
-                        applyCurrentAdjustments();
+                        state.brightness = 0;
+                        state.contrast = 0;
+                        state.saturation = 0;
+                        state.warmth = 0;
+                        state.invertColors = false;
                         benchmark.setLastResult(benchmark.getOriginalResult());
+                        state.lastOperation = "Load (BGR to RGB)";
                         TextureUploader::uploadTexture(image.getImage(), texture);
                     }
 
                     if (ImGui::MenuItem("Grayscale") && image.getImage().channels() >= 3)
                     {
-                        measureAndSetImage(image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
+                        measureAndSetImage("Grayscale", image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
                         {
                             processor.toGrayscale(source, destination);
                         });
@@ -297,7 +357,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                     }
                     if (ImGui::MenuItem("Gaussian Blur"))
                     {
-                        measureAndSetImage(image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
+                        measureAndSetImage("Gaussian Blur", image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
                         {
                             processor.gaussianBlur(source, destination);
                         });
@@ -307,7 +367,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                     }
                     if (ImGui::MenuItem("Median Blur"))
                     {
-                        measureAndSetImage(image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
+                        measureAndSetImage("Median Blur", image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
                         {
                             processor.medianBlur(source, destination);
                         });
@@ -318,7 +378,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
 
                     if (ImGui::MenuItem("Sharpening"))
                     {
-                        measureAndSetImage(image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
+                        measureAndSetImage("Sharpening", image.getProcessingBaseImage(), [this](const auto& source, auto& destination)
                         {
                             processor.sharpen(source, destination);
                         });
@@ -335,23 +395,29 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.45f, 0.45f, 0.45f, 1.0f));
                     ImGui::PushItemWidth(-1.0f);
                     ImGui::TextUnformatted("Brightness");
-                    bool adjustmentsChanged = ImGui::SliderInt("##Brightness", &state.brightness, 0, 100);
+                    const char* changedAdjustment = nullptr; // the control the user just moved, if any
+                    if (ImGui::SliderInt("##Brightness", &state.brightness, 0, 100))
+                        changedAdjustment = "Brightness";
                     ImGui::Spacing();
                     ImGui::TextUnformatted("Contrast");
-                    adjustmentsChanged |= ImGui::SliderInt("##Contrast", &state.contrast, 0, 100);
+                    if (ImGui::SliderInt("##Contrast", &state.contrast, 0, 100))
+                        changedAdjustment = "Contrast";
                     ImGui::Spacing();
                     ImGui::TextUnformatted("Saturation");
-                    adjustmentsChanged |= ImGui::SliderInt("##Saturation", &state.saturation, 0, 100);
+                    if (ImGui::SliderInt("##Saturation", &state.saturation, 0, 100))
+                        changedAdjustment = "Saturation";
                     ImGui::Spacing();
                     ImGui::TextUnformatted("Warmth");
-                    adjustmentsChanged |= ImGui::SliderInt("##Warmth", &state.warmth, 0, 100);
+                    if (ImGui::SliderInt("##Warmth", &state.warmth, 0, 100))
+                        changedAdjustment = "Warmth";
                     ImGui::Spacing();
-                    adjustmentsChanged |= ImGui::Checkbox("Invert Colors", &state.invertColors);
+                    if (ImGui::Checkbox("Invert Colors", &state.invertColors))
+                        changedAdjustment = "Invert Colors";
                     ImGui::PopItemWidth();
                     ImGui::PopStyleColor(2);
-                    if (adjustmentsChanged)
+                    if (changedAdjustment)
                     {
-                        measureAndSetImage(image.getProcessingBaseImage(),
+                        measureAndSetImage(changedAdjustment, image.getProcessingBaseImage(),
                             [this, brightness = state.brightness, contrast = state.contrast,
                              saturation = state.saturation, warmth = state.warmth,
                              invertColors = state.invertColors](const auto& source, auto& destination)
@@ -366,6 +432,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
                 ImGui::EndTabBar();
             }
             ImGui::PopStyleColor(7);
+            drawBenchmarkPanel();
             ImGui::End();
             ImGui::PopStyleColor(1);
         }
@@ -374,9 +441,8 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
         constexpr float padding = 20.0f;
         const ImVec2 contentMin = ImGui::GetWindowContentRegionMin();
         const ImVec2 contentMax = ImGui::GetWindowContentRegionMax();
-        const float statsHeight = ImGui::GetTextLineHeightWithSpacing() * 2.0f;
         const ImVec2 available(contentMax.x - contentMin.x - sidebarWidth - padding,
-                               contentMax.y - contentMin.y - statsHeight - padding);
+                               contentMax.y - contentMin.y - padding);
 
         const float aspectRatio = static_cast<float>(image.getImage().cols) / static_cast<float>(image.getImage().rows);
 
@@ -389,7 +455,7 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
             width = height * aspectRatio;
         }
 
-        // center image in the area above the metrics.
+        // center image in the available area.
         const float offsetX = (available.x - width) * 0.5f;
         const float offsetY = (available.y - height) * 0.5f;
 
@@ -402,62 +468,6 @@ void ImageEditorUI::draw(const ImVec2& displaySize, ImFont* font, GLFWwindow* wi
             static_cast<ImTextureID>(static_cast<intptr_t>(texture)),
             ImVec2(width, height)
         );
-
-        char singleThreadedCpuTimeText[32];
-        snprintf(singleThreadedCpuTimeText, sizeof(singleThreadedCpuTimeText), "%.4f ms", benchmark.getLastResult().singleThreadedCpuMs);
-
-        char multiThreadedCpuTimeText[32];
-        snprintf(multiThreadedCpuTimeText, sizeof(multiThreadedCpuTimeText), "%.4f ms", benchmark.getLastResult().multiThreadedCpuMs);
-
-        char gpuTimeText[32];
-        snprintf(gpuTimeText, sizeof(gpuTimeText), "%.4f ms", benchmark.getLastResult().gpuMs);
-
-        const float metricsY = contentTop + contentMax.y - contentMin.y - statsHeight;
-        const float metricsWidth = std::max(0.0f, available.x);
-        char cpu1Metric[48];
-        snprintf(cpu1Metric, sizeof(cpu1Metric), "CPU 1T %s", singleThreadedCpuTimeText);
-        char cpuMtMetric[48];
-        snprintf(cpuMtMetric, sizeof(cpuMtMetric), "CPU MT %s", multiThreadedCpuTimeText);
-        char gpuMetric[48];
-        snprintf(gpuMetric, sizeof(gpuMetric), "GPU %s", gpuTimeText);
-        char speedupText[64];
-        const BenchmarkResult& latestResult = benchmark.getLastResult();
-        const double singleThreadedGpuSpeedup = latestResult.gpuMs > 0.0
-                                                    ? latestResult.singleThreadedCpuMs / latestResult.gpuMs
-                                                    : 0.0;
-        const double multiThreadedGpuSpeedup = latestResult.gpuMs > 0.0
-                                                   ? latestResult.multiThreadedCpuMs / latestResult.gpuMs
-                                                   : 0.0;
-        snprintf(speedupText, sizeof(speedupText), "Speedup (1T / MT) %.2fx / %.2fx",
-                 singleThreadedGpuSpeedup, multiThreadedGpuSpeedup);
-
-        const float textWidths[] = {
-            ImGui::CalcTextSize(cpu1Metric).x,
-            ImGui::CalcTextSize(cpuMtMetric).x,
-            ImGui::CalcTextSize(gpuMetric).x,
-            ImGui::CalcTextSize(speedupText).x,
-        };
-        const float totalTextWidth = textWidths[0] + textWidths[1] + textWidths[2] + textWidths[3];
-        const float separatorWidth = ImGui::CalcTextSize("|").x;
-        const float gapWidth = std::max(0.0f, (metricsWidth - totalTextWidth - separatorWidth * 3.0f) / 6.0f);
-        const float segmentWidths[] = {textWidths[0], textWidths[1], textWidths[2], textWidths[3]};
-        const char* segmentTexts[] = {cpu1Metric, cpuMtMetric, gpuMetric, speedupText};
-
-        float metricsX = contentLeft + padding * 0.5f;
-        ImGui::SetCursorPos(ImVec2(metricsX, metricsY));
-        for (int i = 0; i < 4; ++i)
-        {
-            ImGui::TextUnformatted(segmentTexts[i]);
-            metricsX += segmentWidths[i];
-            if (i < 3)
-            {
-                metricsX += gapWidth;
-                ImGui::SetCursorPos(ImVec2(metricsX, metricsY));
-                ImGui::TextUnformatted("|");
-                metricsX += separatorWidth + gapWidth;
-                ImGui::SetCursorPos(ImVec2(metricsX, metricsY));
-            }
-        }
     }
 
     ImGui::PopFont();

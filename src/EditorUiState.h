@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 struct EditorUiState
 {
     int brightness = 0;
@@ -9,4 +11,5 @@ struct EditorUiState
     bool invertColors = false;
     bool sidebarOpen = true;
     float mainMenuBarHeight = 0.0f;
+    std::string lastOperation; // shown above the benchmark timings
 };
