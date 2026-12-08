@@ -1,34 +1,34 @@
 # Parallel Image Processing
 
-A desktop image editor built for a bachelor's thesis. It applies filters and color adjustments to images and measures how long each operation takes on three execution paths:
+I built this desktop image editor for my bachelor's thesis. You can apply filters and color adjustments to an image, and every time you do, the app times the operation three ways:
 
-- **Single-threaded CPU**
-- **Multi-threaded CPU**
-- **GPU**, through OpenCL
+- on one CPU thread
+- on all CPU threads
+- on the GPU, through OpenCL
 
-The question behind the project is how these paths compare across different kinds of image operations, and when the GPU is worth the overhead.
+The thesis looks at how these three compare for different kinds of image operations, and at when the GPU is actually worth the cost of using it.
 
 <!-- Add a screenshot of the editor here, for example: ![Editor](docs/screenshot.png) -->
 
 ## Features
 
-- **Filters:** Grayscale, Gaussian Blur, Median Blur, Sharpening, and a reset to the original image.
-- **Adjustments:** Brightness, Contrast, Saturation, Warmth and Invert Colors. Adjustments are always recomputed from the current base image, so moving a slider never stacks on top of its previous value.
-- **Benchmarking:** every filter, and every change to an adjustment, runs on all three paths. A panel in the sidebar, under the controls, shows the operation name, the image size, the time of each path with a bar (the fastest is highlighted), and the GPU speedup. If OpenCL is not available, the GPU row shows "n/a".
-- **Files:** open and save PNG, JPEG, BMP and TIFF images through native file dialogs (Open, Save, Save As).
+- Filters: Grayscale, Gaussian Blur, Median Blur and Sharpening. "Original" undoes everything and takes you back to the loaded image.
+- Adjustments: Brightness, Contrast, Saturation, Warmth and Invert Colors. These are recomputed from the base image each time, so dragging a slider back and forth doesn't pile the effect up.
+- Timings: every filter, and every change to an adjustment, runs on all three paths. The sidebar panel under the controls shows the operation, the image size, a time and a bar for each path (the fastest one is highlighted), and how much faster the GPU was. Without OpenCL the GPU row just says "n/a".
+- Files: PNG, JPEG, BMP and TIFF, opened and saved through your system's own file dialogs.
 
 ## Requirements
 
-Tested on Linux and Windows.
+I've tested it on Linux and Windows. You'll need:
 
-- CMake 3.20+
-- A C++23 compiler (GCC or Clang)
+- CMake 3.20 or newer
+- a C++23 compiler (GCC or Clang)
 - OpenCV 5
 - GLFW 3 and OpenGL
-- **Linux only:** GTK 3 and Wayland development files, used by the native file dialogs
-- **Optional:** an OpenCL driver for your GPU. Without one the app still works, but the GPU timing is not shown.
+- on Linux, the GTK 3 and Wayland development packages (the file dialogs use them)
+- optionally, an OpenCL driver for your GPU. The app runs fine without one; you just won't get GPU timings.
 
-Dear ImGui and Native File Dialog Extended are included in `external/`, so you don't need to install them.
+Dear ImGui and Native File Dialog Extended are already in `external/`.
 
 ## Building and running
 
@@ -46,7 +46,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-The unit tests check the filters and adjustments, compare CPU (`cv::Mat`) and GPU (`cv::UMat`) results for equality, and check that images survive a save and load round trip. GitHub Actions runs them on every push and pull request.
+The tests cover the filters and adjustments, check that the CPU (`cv::Mat`) and GPU (`cv::UMat`) versions give the same result, and make sure an image comes back unchanged after saving and loading it. GitHub Actions runs them on every push and pull request.
 
 ## How the benchmark works
 
@@ -58,11 +58,13 @@ Each filter or adjustment is timed on three paths:
 | Multi-threaded CPU | OpenCV with its default thread count |
 | GPU | The same operation on a `cv::UMat`, which OpenCV dispatches to OpenCL |
 
-For each path the operation runs once as a warm-up, so first-use setup costs are left out, and then 5 more times. The reported time is the **median** of those 5 runs, which is less sensitive to outliers than the mean. On the GPU path, `cv::ocl::finish()` is called before and after each run so the timer measures the finished work, not just the moment it was queued. The image is copied to the GPU before timing starts, so the GPU figure does not include that upload.
+On each path the operation first runs once untimed. That warm-up soaks up one-time setup costs, like OpenCL compiling its kernels. Then it runs 5 more times and the app reports the median, since one slow run would throw off an average.
+
+GPU work is asynchronous, so the timer would normally stop as soon as the work was queued. To avoid that, `cv::ocl::finish()` is called before and after each run. The image is copied to the GPU before the timer starts, which means the GPU number doesn't include the upload.
 
 ## Architecture
 
-The application is a single-process, single-window desktop program. Everything runs on the main thread: the UI loop calls into the image code directly, and parallelism happens only *inside* OpenCV calls (its CPU thread pool, or OpenCL on the GPU).
+It's one process with one window, and all of the app's own code runs on the main thread. The UI loop calls the image code directly. The only parallel work happens inside OpenCV, either in its CPU thread pool or on the GPU through OpenCL.
 
 ```mermaid
 flowchart TB
@@ -114,27 +116,27 @@ flowchart TB
 
 ### Components
 
-- **`main.cpp`** creates the GLFW window, the OpenGL context and the Dear ImGui context, then owns the long-lived objects (`EditableImage`, `EditorUiState`, `ImageProcessor`, `Benchmark` and the display texture id). It builds one `ImageEditorUI` that holds references to all of them and calls `draw()` once per frame.
-- **`ImageEditorUI`** is the controller. It turns UI events (menu clicks, slider changes) into calls on the image core and decides when the displayed texture must be refreshed. It also owns the sidebar icon texture.
-- **`EditorUiState`** is a plain struct with the adjustment values and layout flags, kept separate from the drawing code.
-- **`EditableImage`** is the model. It holds three RGB(A) buffers:
+- `main.cpp` sets up GLFW, OpenGL and Dear ImGui. It owns the objects that live for the whole run (`EditableImage`, `EditorUiState`, `ImageProcessor`, `Benchmark` and the display texture id), hands references to them to a single `ImageEditorUI`, and calls its `draw()` every frame.
+- `ImageEditorUI` is the controller. It turns menu clicks and slider changes into calls to the image code and decides when the on-screen texture needs refreshing. It also owns the sidebar icon texture.
+- `EditorUiState` is a plain struct holding the slider values and layout flags, so that state doesn't live in the drawing code.
+- `EditableImage` is the model. It keeps three RGB(A) buffers:
 
   | Buffer | Contents |
   |---|---|
-  | `originalImage` | The image as loaded from disk, never modified |
-  | `processingBaseImage` | Original + all filters applied so far, **without** adjustments |
-  | `currentImage` | Base image + current adjustments; this is what is shown and saved |
+  | `originalImage` | The image as loaded from disk. Never changed. |
+  | `processingBaseImage` | The original with every filter applied so far, but no adjustments |
+  | `currentImage` | The base with the current adjustments on top. This is what you see and what gets saved. |
 
-  Keeping the base separate from the current image is what lets adjustments be recomputed from scratch instead of stacking.
-- **`ImageProcessor`** is stateless. Every operation takes `cv::InputArray` / `cv::OutputArray` (or has `cv::Mat` and `cv::UMat` overloads), so the same code runs on the CPU with a `cv::Mat` and on the GPU with a `cv::UMat`.
-- **`Benchmark`** runs any operation of the form `op(source, destination)` on the three paths and keeps the last result plus the result of the image load (so "Original" can show it again).
-- **`TextureUploader`** copies a `cv::Mat` into an OpenGL texture (1, 3 or 4 channels), which ImGui then draws with `ImGui::Image`.
+  Because the base is kept apart from the current image, adjustments can always start from scratch instead of stacking.
+- `ImageProcessor` has no state. Its operations take `cv::InputArray` / `cv::OutputArray`, or have separate `cv::Mat` and `cv::UMat` overloads, so one piece of code runs on the CPU when given a `cv::Mat` and on the GPU when given a `cv::UMat`.
+- `Benchmark` times any operation shaped like `op(source, destination)` on the three paths. It remembers the latest result and also the one from loading the image, so "Original" can bring those timings back.
+- `TextureUploader` copies a `cv::Mat` with 1, 3 or 4 channels into an OpenGL texture, and ImGui draws that with `ImGui::Image`.
 
 ## Data flow
 
 ### Frame loop
 
-Processing is event-driven inside an immediate-mode UI: nothing is recomputed unless a menu item or slider changed during this frame.
+ImGui redraws the whole UI every frame, but the image is only reprocessed when a menu item or slider actually changed in that frame.
 
 ```mermaid
 flowchart LR
@@ -174,7 +176,7 @@ sequenceDiagram
 
 ### Applying a filter
 
-Filters (Grayscale, Gaussian Blur, Median Blur, Sharpening) are cumulative: each one is applied to the current base image and becomes the new base. The current adjustments are then reapplied on top.
+Filters (Grayscale, Gaussian Blur, Median Blur, Sharpening) build on each other. Each one runs on the current base image, and its output becomes the new base. After that the current adjustments get reapplied on top.
 
 ```mermaid
 flowchart LR
@@ -187,7 +189,7 @@ flowchart LR
 
 ### Changing an adjustment
 
-Adjustments (Brightness, Contrast, Saturation, Warmth, Invert Colors) never modify the base image, so moving a slider back to 0 returns exactly to the base.
+Adjustments (Brightness, Contrast, Saturation, Warmth, Invert Colors) never touch the base image. Put a slider back to 0 and you get exactly the base back.
 
 ```mermaid
 flowchart LR
@@ -197,7 +199,7 @@ flowchart LR
     Cur --> Tex["GL texture"]
 ```
 
-Inside `applyAdjustments` the steps run in a fixed order:
+`applyAdjustments` always does its steps in this order:
 
 ```mermaid
 flowchart LR
@@ -208,11 +210,11 @@ flowchart LR
     Inv --> Out["result"]
 ```
 
-Saturation and warmth are skipped for single-channel (grayscale) images.
+Grayscale images have only one channel, so saturation and warmth are skipped for them.
 
 ### Inside a benchmark run
 
-The three paths run the same operation one after another on the same input. Only the multi-threaded CPU output is kept as the result shown to the user; the other outputs exist only to be timed.
+The three paths run the same operation on the same input, one after another. Only the multi-threaded CPU output ends up on screen. The other two are computed just so they can be timed.
 
 ```mermaid
 flowchart TB
@@ -243,8 +245,9 @@ flowchart TB
 
 ### Restoring the original and saving
 
-- **Original:** `originalImage` is copied into both `processingBaseImage` and `currentImage`, all adjustments are reset to 0, and the timings from the image load are shown again.
-- **Save / Save As:** `currentImage` is converted from RGB(A) back to BGR(A) and written with `cv::imwrite`; the format comes from the file extension. Save As also updates the stored path.
+"Original" copies `originalImage` into both `processingBaseImage` and `currentImage`, sets every adjustment back to 0, and shows the timings from when the image was loaded.
+
+Save and Save As convert `currentImage` from RGB(A) back to BGR(A) and write it with `cv::imwrite`, which picks the format from the file extension. Save As also remembers the new path.
 
 ## Project structure
 
