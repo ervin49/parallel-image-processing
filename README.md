@@ -23,7 +23,7 @@ Tested on Linux and Windows.
 
 - CMake 3.20+
 - A C++23 compiler (GCC or Clang)
-- OpenCV 4
+- OpenCV 5
 - GLFW 3 and OpenGL
 - **Linux only:** GTK 3 and Wayland development files, used by the native file dialogs
 - **Optional:** an OpenCL driver for your GPU. Without one the app still works, but the GPU timing is not shown.

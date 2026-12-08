@@ -21,9 +21,9 @@ int main()
     // kernel constants with commas, which makes generated kernels invalid.
     std::setlocale(LC_NUMERIC, "C");
 
-    if (!cv::ocl::haveOpenCL() || !cv::ocl::useOpenCL())
+    if (!Benchmark::isGpuAvailable())
     {
-        std::cerr << "OpenCL not available";
+        std::cerr << "No OpenCL GPU available; GPU timings will show n/a.\n";
     }
 
     if (!glfwInit())

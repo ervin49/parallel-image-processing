@@ -18,6 +18,14 @@ struct BenchmarkResult
 class Benchmark
 {
 public:
+    // True when OpenCV can use OpenCL and its default OpenCL device is a GPU.
+    // A CPU-only OpenCL driver (e.g. PoCL) does not count, so its timing is never shown as "GPU".
+    static bool isGpuAvailable()
+    {
+        return cv::ocl::haveOpenCL() && cv::ocl::useOpenCL() &&
+               (cv::ocl::Device::getDefault().type() & cv::ocl::Device::TYPE_GPU) != 0;
+    }
+
     explicit Benchmark(const int repetitions = 5)
         : repetitions(std::max(1, repetitions))
     {
@@ -77,7 +85,7 @@ public:
         }, false);
         multiThreadedOutput.copyTo(output);
 
-        if (cv::ocl::haveOpenCL() && cv::ocl::useOpenCL())
+        if (isGpuAvailable())
         {
             cv::UMat gpuImage;
             cv::UMat gpuOutput;
