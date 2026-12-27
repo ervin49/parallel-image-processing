@@ -41,6 +41,8 @@ add_executable(parallel_image_processing
     src/ImageProcessor.cpp
     src/ImageProcessor.h
     src/Benchmark.h
+    src/BenchmarkCli.cpp
+    src/BenchmarkCli.h
 )
 
 target_compile_definitions(parallel_image_processing PRIVATE
