@@ -125,7 +125,7 @@ int runBenchmarkCli(int argc, char** argv)
         std::cerr << "Failed to open output file: " << options.outputPath << '\n';
         return 1;
     }
-    output << "operation,width,height,channels,cpu_1t_ms,cpu_mt_ms,gpu_ms,gpu_speedup_vs_1t,gpu_speedup_vs_mt,brightness,contrast,saturation,warmth,invert\n";
+    output << "operation,width,height,channels,cpu_1t_ms,cpu_mt_ms,gpu_e2e_ms,gpu_e2e_speedup_vs_1t,gpu_e2e_speedup_vs_mt,brightness,contrast,saturation,warmth,invert\n";
 
     const ImageProcessor processor;
     Benchmark benchmark(options.repetitions);

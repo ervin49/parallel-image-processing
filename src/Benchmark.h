@@ -11,6 +11,7 @@ struct BenchmarkResult
 {
     double singleThreadedCpuMs = 0.0;
     double multiThreadedCpuMs = 0.0;
+    // Upload to the GPU + the Operation on cv::UMat + download back to the CPU.
     double gpuMs = 0.0;
     bool gpuPathMeasured = false;
 };
@@ -87,13 +88,16 @@ public:
 
         if (isGpuAvailable())
         {
+            // End to end: include the transfer costs a real caller pays, not just the kernel.
             cv::UMat gpuImage;
             cv::UMat gpuOutput;
-            image.copyTo(gpuImage);
+            cv::Mat downloadedOutput;
 
             result.gpuMs = measure([&]
             {
+                image.copyTo(gpuImage);
                 operation(gpuImage, gpuOutput);
+                gpuOutput.copyTo(downloadedOutput);
             }, true);
             result.gpuPathMeasured = true;
         }

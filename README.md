@@ -73,11 +73,11 @@ Each filter or adjustment is timed on three paths:
 |---|---|
 | Single-threaded CPU | OpenCV limited to one thread with `cv::setNumThreads(1)` |
 | Multi-threaded CPU | OpenCV with its default thread count |
-| GPU | The same operation on a `cv::UMat`, which OpenCV dispatches to OpenCL |
+| GPU | Upload the image to a `cv::UMat`, run the operation via OpenCL, download the result back to the CPU |
 
-On each path the operation first runs once untimed. That warm-up soaks up one-time setup costs, like OpenCL compiling its kernels. Then it runs 5 more times and the app reports the median, since one slow run would throw off an average.
+On each path the operation first runs once untimed. That warm-up soaks up one-time setup costs, like OpenCL compiling its kernels and allocating buffers. Then it runs 5 more times and the app reports the median, since one slow run would throw off an average.
 
-GPU work is asynchronous, so the timer would normally stop as soon as the work was queued. To avoid that, `cv::ocl::finish()` is called before and after each run. The image is copied to the GPU before the timer starts, which means the GPU number doesn't include the upload.
+GPU work is asynchronous, so the timer would normally stop as soon as the work was queued. To avoid that, `cv::ocl::finish()` is called before and after each run. The GPU time is end to end: it includes the upload, the operation itself and the download, so it reflects the cost of actually using the GPU rather than just the kernel. The first-time costs (kernel compilation, buffer allocation) stay outside the timer because of the warm-up run.
 
 ## Architecture
 
@@ -237,7 +237,7 @@ The three paths run the same operation on the same input, one after another. Onl
 flowchart TB
     In["input cv::Mat"] --> P1
     In --> P2
-    In --> Up["copy to cv::UMat<br/>(not timed)"]
+    In --> P3
 
     subgraph P1["Single-threaded CPU"]
         direction TB
@@ -249,12 +249,11 @@ flowchart TB
     end
     subgraph P3["GPU (if OpenCL available)"]
         direction TB
-        c1["warm-up + finish()"] --> c2["5 × (finish, run, finish)"] --> c3["median"]
+        c1["warm-up + finish()"] --> c2["5 × (finish, upload, run, download, finish)"] --> c3["median"]
     end
 
-    Up --> P3
     P2 -->|output| Result["image shown in editor"]
-    P1 --> R["BenchmarkResult<br/>1T ms, MT ms, GPU ms"]
+    P1 --> R["BenchmarkResult<br/>1T ms, MT ms, GPU e2e ms"]
     P2 --> R
     P3 --> R
     R --> M["timings panel in sidebar:<br/>times, bars, GPU speedup"]
