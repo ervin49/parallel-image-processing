@@ -23,7 +23,7 @@ int main(int argc, char** argv)
         if (std::string(argv[1]) == "--benchmark")
             return runBenchmarkCli(argc, argv);
 
-        std::cerr << "Usage: " << argv[0] << " [--benchmark [--output PATH] [--repetitions N]]\n";
+        std::cerr << "Usage: " << argv[0] << " [--benchmark [--output PATH | --path PATH] [--repetitions N] [--help]]\n";
         return 2;
     }
     NFD_Init();

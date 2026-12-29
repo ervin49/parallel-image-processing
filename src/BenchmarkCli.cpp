@@ -24,7 +24,7 @@ struct Options
 
 void printUsage(std::ostream& stream, const char* program)
 {
-    stream << "Usage: " << program << " --benchmark [--output PATH] [--repetitions N] [--help]\n"
+    stream << "Usage: " << program << " --benchmark [--output PATH | --path PATH] [--repetitions N] [--help]\n"
            << "\n"
            << "Runs every filter/adjustment at several image sizes on the single-threaded\n"
            << "CPU, multi-threaded CPU and GPU (OpenCL) paths and writes the timings as CSV.\n"
@@ -32,6 +32,7 @@ void printUsage(std::ostream& stream, const char* program)
            << "\n"
            << "Options:\n"
            << "  --output PATH     CSV file to write (default: benchmark_results.csv)\n"
+           << "  --path PATH       Alias for --output\n"
            << "  --repetitions N   timed repetitions per path, median reported (default: 5)\n"
            << "  --help            show this help\n";
 }
@@ -46,11 +47,11 @@ bool parseOptions(int argc, char** argv, Options& options)
         {
             options.help = true;
         }
-        else if (argument == "--output")
+        else if (argument == "--output" || argument == "--path")
         {
             if (i + 1 >= argc)
             {
-                std::cerr << "--output requires a path.\n";
+                std::cerr << argument << " requires a path.\n";
                 return false;
             }
             options.outputPath = argv[++i];

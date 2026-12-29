@@ -38,6 +38,23 @@ cmake --build build --parallel
 ./build/parallel_image_processing
 ```
 
+### Headless benchmark (`--benchmark`)
+
+With `--benchmark` as the first argument, the app runs every filter and adjustment at several image sizes on the single-threaded CPU, multi-threaded CPU and GPU (OpenCL) paths and writes the timings to a CSV file instead of opening the editor. With no arguments the GUI editor starts instead.
+
+```sh
+./build/parallel_image_processing --benchmark --path results.csv --repetitions 20
+./build/parallel_image_processing --benchmark --output results.csv --repetitions 5
+./build/parallel_image_processing --benchmark --help
+```
+
+| Option | Description |
+|---|---|
+| `--benchmark` | Run the headless benchmark. Must be the first argument. |
+| `--path PATH`, `--output PATH` | CSV file to write the results to. `--path` is an alias for `--output`. Default: `benchmark_results.csv`. |
+| `--repetitions N` | Number of timed repetitions per path; the median is reported. Must be a positive integer. Default: `5`. |
+| `--help`, `-h` | Show the benchmark usage text and exit. |
+
 ## Running the tests
 
 ```sh

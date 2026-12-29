@@ -99,6 +99,19 @@ void ImageEditorUI::drawAboutPopup()
 
         ImGui::Spacing();
         ImGui::Separator();
+        ImGui::TextDisabled("Headless benchmark (CLI)");
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
+        ImGui::TextWrapped(
+            "--benchmark: runs every operation at several image sizes on the "
+            "single-threaded CPU, multi-threaded CPU and GPU paths and writes "
+            "the timings as CSV instead of opening the editor.");
+        ImGui::TextWrapped("--path PATH / --output PATH: CSV file to write (default: benchmark_results.csv).");
+        ImGui::TextWrapped("--repetitions N: timed repetitions per path, median reported (default: 5).");
+        ImGui::TextWrapped("Example: parallel_image_processing --benchmark --path results.csv --repetitions 20");
+        ImGui::PopTextWrapPos();
+
+        ImGui::Spacing();
+        ImGui::Separator();
         ImGui::TextDisabled("Built with");
         ImGui::BulletText("OpenCV");
         ImGui::BulletText("Dear ImGui");
