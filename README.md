@@ -77,7 +77,7 @@ Each filter or adjustment is timed on three paths:
 
 On each path the operation first runs once untimed. That warm-up soaks up one-time setup costs, like OpenCL compiling its kernels and allocating buffers. Then it runs 5 more times and the app reports the median, since one slow run would throw off an average.
 
-GPU work is asynchronous, so the timer would normally stop as soon as the work was queued. To avoid that, `cv::ocl::finish()` is called before and after each run. The GPU time is end to end: it includes the upload, the operation itself and the download, so it reflects the cost of actually using the GPU rather than just the kernel. The first-time costs (kernel compilation, buffer allocation) stay outside the timer because of the warm-up run.
+GPU work is asynchronous, so the timer would normally stop as soon as the work was queued. To avoid that, `cv::ocl::finish()` is called before and after each run. The GPU time includes the upload, the operation itself and the download, so it reflects the cost of actually using the GPU rather than just the kernel. The first-time costs (kernel compilation, buffer allocation) stay outside the timer because of the warm-up run.
 
 ## Architecture
 
@@ -253,7 +253,7 @@ flowchart TB
     end
 
     P2 -->|output| Result["image shown in editor"]
-    P1 --> R["BenchmarkResult<br/>1T ms, MT ms, GPU e2e ms"]
+    P1 --> R["BenchmarkResult<br/>1T ms, MT ms, GPU ms"]
     P2 --> R
     P3 --> R
     R --> M["timings panel in sidebar:<br/>times, bars, GPU speedup"]

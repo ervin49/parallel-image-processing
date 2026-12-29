@@ -178,7 +178,7 @@ void ImageEditorUI::drawBenchmarkPanel() const
 
     drawRow("CPU 1T", result.singleThreadedCpuMs, true);
     drawRow("CPU MT", result.multiThreadedCpuMs, true);
-    drawRow("GPU e2e", gpuMs, result.gpuPathMeasured);
+    drawRow("GPU", gpuMs, result.gpuPathMeasured);
 
     if (result.gpuPathMeasured && gpuMs > 0.0)
     {
